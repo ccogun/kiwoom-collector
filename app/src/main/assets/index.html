@@ -114,21 +114,45 @@ function openDetail(name, focusDay){
     sh.append(g);
     if(p.unknown) sh.append(el("div","meta","⚠ 매수 기록보다 많이 판 기록이 있어요(가져오기 전 보유분). 아래 '보유 수정'으로 실제 수량·평균가를 맞춰 주세요.")); }
   var fx=el("button","btn","보유 수정 (수량·평균 매수가 맞추기)"); fx.onclick=function(){ bg.remove(); openAdjust(name, p); }; sh.append(fx);
-  var day=null, focusEl=null;
-  R.forEach(function(r){ var t=r.t;
-    if(t.date!==day){ day=t.date; var hd=el("div","day",day.replace(/-/g,". ")); sh.append(hd); if(day===focusDay&&!focusEl) focusEl=hd; }
-    var row=el("div","tr"); var nm=el("div","nm");
+  // 연 → 월 → 일 → 체결 순서로 접고 펼치기(가장 최근 것은 펼쳐 둠)
+  function summ(rs){ var o={bq:0,ba:0,sq:0,sa:0,pnl:0,hp:false,n:rs.length};
+    rs.forEach(function(r){ var t=r.t; if(t.side==="buy"){o.bq+=t.qty;o.ba+=r.amt;} else if(t.side==="sell"){o.sq+=t.qty;o.sa+=r.amt;} if(r.pnl!=null){o.pnl+=r.pnl;o.hp=true;} }); return o; }
+  function head(label, rs, big){ var o=summ(rs), w=el("div","row"); w.style.cssText="flex:1;min-width:0";
+    var l=el("div"); l.style.minWidth="0"; var b=el("b",null,label); if(big) b.style.fontSize="16px"; l.append(b);
+    var parts=[]; if(o.bq) parts.push("매수 "+o.bq.toLocaleString()+"주 · 평균 "+won(o.ba/o.bq)); if(o.sq) parts.push("매도 "+o.sq.toLocaleString()+"주 · 평균 "+won(o.sa/o.sq));
+    l.append(el("div","meta",parts.join("  /  ")||o.n+"건"));
+    var pv=el("b",o.hp?cls(o.pnl):"sub",o.hp?sgn(o.pnl):""); pv.style.whiteSpace="nowrap"; w.append(l, pv); return w; }
+  function box(label, rs, open, big, pad){ var d=document.createElement("details"); d.open=!!open; d.style.cssText="border-bottom:1px solid var(--line);padding-left:"+(pad||0)+"px";
+    var sm=document.createElement("summary"); sm.style.cssText="display:flex;align-items:center;gap:8px;padding:10px 2px;cursor:pointer;list-style:none";
+    var ar=el("span","sub","▸"); ar.style.cssText="width:12px;transition:transform .15s"; if(open) ar.style.transform="rotate(90deg)";
+    d.addEventListener("toggle",function(){ ar.style.transform=d.open?"rotate(90deg)":""; });
+    sm.append(ar, head(label, rs, big)); d.append(sm); return d; }
+  function fill(r){ var t=r.t, row=el("div","tr"); row.style.paddingLeft="36px"; var nm=el("div","nm");
     nm.append(el("b",null,t.time+"  "+t.qty.toLocaleString()+"주 × "+won(t.price)));
     nm.append(el("div","meta",(t.side==="buy"?"매수 후 ":t.side==="adjust"?"보유 수정 → ":"매도 후 ")+r.qtyAfter.toLocaleString()+"주"+(r.qtyAfter?" · 평균 "+won(r.avgAfter):"")+(t.src==="txt"?" · 가져옴":t.src==="manual"?" · 직접 입력":"")));
-    var r2=el("div","r"); r2.append(el("div",null,won(r.amt)));
-    if(r.pnl!=null) r2.append(el("div","meta "+cls(r.pnl),sgn(r.pnl)));
+    var r2=el("div","r"); r2.append(el("div",null,won(r.amt))); if(r.pnl!=null) r2.append(el("div","meta "+cls(r.pnl),sgn(r.pnl)));
     row.append(el("span","b "+t.side,t.side==="buy"?"매수":t.side==="adjust"?"수정":"매도"), nm, r2);
-    longPress(row,function(){ if(confirm(t.date+" "+t.time+" "+(t.side==="buy"?"매수":"매도")+" "+t.qty+"주 기록을 지울까요?")){
+    longPress(row,function(){ if(confirm(t.date+" "+t.time+" "+(t.side==="buy"?"매수":t.side==="adjust"?"보유 수정":"매도")+" "+t.qty+"주 기록을 지울까요?")){
       trades=trades.filter(function(z){return z.id!==t.id;}); save(); bg.remove(); draw(); openDetail(name, focusDay); toast("지웠어요"); } });
-    sh.append(row); });
+    return row; }
+  function groupBy(rs, f){ var m={}, order=[]; rs.forEach(function(r){ var k=f(r); if(!m[k]){m[k]=[];order.push(k);} m[k].push(r); }); return order.map(function(k){return [k,m[k]];}); }
+  var want=focusDay||(R[0]&&R[0].t.date)||"", focusEl=null;
+  var tree=el("div"); tree.style.marginTop="10px";
+  groupBy(R,function(r){return r.t.date.slice(0,4);}).forEach(function(Y){
+    var yb=box(Y[0]+"년", Y[1], want.slice(0,4)===Y[0], true, 0);
+    groupBy(Y[1],function(r){return r.t.date.slice(0,7);}).forEach(function(M){
+      var mb=box((+M[0].slice(5))+"월", M[1], want.slice(0,7)===M[0], false, 12);
+      groupBy(M[1],function(r){return r.t.date;}).forEach(function(D){
+        var d=D[0], db=box((+d.slice(8))+"일 ("+"일월화수목금토"[new Date(d+"T00:00").getDay()]+")", D[1], want===d, false, 24);
+        D[1].forEach(function(r){ db.append(fill(r)); });
+        if(want===d) focusEl=db;
+        mb.append(db); });
+      yb.append(mb); });
+    tree.append(yb); });
+  sh.append(tree);
   sh.append(el("div","meta","체결을 길게 누르면 삭제"));
   document.body.append(bg);
-  if(focusEl) setTimeout(function(){ focusEl.scrollIntoView({block:"start"}); },30);
+  if(focusEl&&focusDay) setTimeout(function(){ focusEl.scrollIntoView({block:"start"}); },30);   // 거래 내역에서 날짜를 눌러 열었을 때만 그 날로 이동
 }
 
 // ── 미실현(평가) 손익: 지금 팔면(수수료·거래세 차감) ──
