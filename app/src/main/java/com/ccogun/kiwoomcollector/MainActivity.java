@@ -146,6 +146,10 @@ public class MainActivity extends Activity {
             return flat != null && flat.contains(new ComponentName(MainActivity.this, TradeListener.class).flattenToString());
         }
 
+        @JavascriptInterface public void quotes(String namesJson) {
+            new Thread(() -> callback("onQuotes", Quotes.fetch(getApplicationContext(), namesJson))).start();
+        }
+
         @JavascriptInterface public void rebind() {
             try {
                 android.service.notification.NotificationListenerService.requestRebind(new ComponentName(MainActivity.this, TradeListener.class));

@@ -55,8 +55,8 @@
 "use strict";
 var N = window.Native || { getTrades:function(){return localStorage.t||"[]";}, saveTrades:function(j){localStorage.t=j;}, getSettings:function(){return localStorage.s||"{}";},
   setSetting:function(k,v){var s=JSON.parse(localStorage.s||"{}");s[k]=JSON.parse(v);localStorage.s=JSON.stringify(s);}, setToken:function(){}, getLog:function(){return "[]";}, log:function(){},
-  notifEnabled:function(){return false;}, openNotifSettings:function(){}, pickTxt:function(){}, pickBackup:function(){}, exportBackup:function(){}, syncNow:function(){}, rebind:function(){}, installUpdate:function(){}, openUrl:function(u){open(u);}, version:function(){return "dev";} };
-var tab="list", trades=[], S={}, upd=null;
+  notifEnabled:function(){return false;}, openNotifSettings:function(){}, pickTxt:function(){}, pickBackup:function(){}, exportBackup:function(){}, syncNow:function(){}, rebind:function(){}, quotes:function(){}, installUpdate:function(){}, openUrl:function(u){open(u);}, version:function(){return "dev";} };
+var tab="list", trades=[], S={}, upd=null, Q={}, qAt=0;
 function $(s){return document.querySelector(s);}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
 function won(v){return Math.round(v).toLocaleString("ko-KR")+"원";}
@@ -106,8 +106,11 @@ function openDetail(name, focusDay){
   var x=el("button",null,"닫기"); x.style.cssText="border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:99px;padding:5px 14px"; x.onclick=function(){bg.remove();};
   top.append(tt,x); sh.append(top);
   if(p){ var g=el("div","sum"); g.style.marginTop="10px";
-    [["보유",p.qty?p.qty.toLocaleString()+"주":"없음 (정리 완료)"],["평균 매수가",p.qty?won(p.avg):"–"],["실현 손익",sgn(p.realized)],["수수료+세금",sgn(-(p.fees+p.taxes))]].forEach(function(a,i){
-      var c=el("div","card"); c.append(el("div","sub",a[0]), el("b",i===2?cls(p.realized):"",a[1])); g.append(c); });
+    var e=evalPos(p);
+    [["보유",p.qty?p.qty.toLocaleString()+"주":"없음 (정리 완료)"],["평균 매수가",p.qty?won(p.avg):"–"],["실현 손익",sgn(p.realized),cls(p.realized)],
+     ["미실현(평가)",e?sgn(e.pnl)+" ("+(e.pct>0?"+":"")+e.pct.toFixed(2)+"%)":(p.qty?"–":"0원"),e?cls(e.pnl):""],
+     ["현재가",e?won(e.p):"–"],["수수료+세금",sgn(-(p.fees+p.taxes))]].forEach(function(a){
+      var c=el("div","card"); c.append(el("div","sub",a[0]), el("b",a[2]||"",a[1])); g.append(c); });
     sh.append(g);
     if(p.unknown) sh.append(el("div","meta","⚠ 매수 기록보다 많이 판 기록이 있어요(가져오기 전 보유분). '+ 직접 입력'으로 보유분을 넣으면 맞춰져요.")); }
   var day=null, focusEl=null;
@@ -127,6 +130,14 @@ function openDetail(name, focusDay){
   if(focusEl) setTimeout(function(){ focusEl.scrollIntoView({block:"start"}); },30);
 }
 
+// ── 미실현(평가) 손익: 지금 팔면(수수료·거래세 차감) ──
+function evalPos(p){ var q=Q[p.name]; if(!q||!p.qty) return null; var c=cfg(), amt=q.p*p.qty;
+  var cost=Math.floor(amt*c.fee/10)*10+(p.etf?0:Math.floor(amt*c.tax)), pnl=amt-p.cost-p.bfee-cost;
+  return {p:q.p, amt:amt, pnl:pnl, pct:pnl/(p.cost+p.bfee)*100, day:q.prev?(q.p/q.prev-1)*100:null}; }
+function needQuotes(){ var P=KC.positions(trades,cfg()).pos, names=Object.keys(P).filter(function(k){return P[k].qty>0;});
+  if(!names.length||Date.now()-qAt<60000) return; qAt=Date.now(); N.quotes(JSON.stringify(names)); }
+window.onQuotes=function(j){ try{ var o=JSON.parse(j); Object.keys(o).forEach(function(k){Q[k]=o[k];}); }catch(e){} if(tab==="pos"||$(".modal")) { if(tab==="pos") draw(); } };
+
 // ── 종목별 ──
 function drawPos(m){
   var Pz=KC.positions(trades,cfg()).pos, P=Object.keys(Pz).map(function(k){return Pz[k];});
@@ -134,9 +145,14 @@ function drawPos(m){
   var rows=KC.positions(trades,cfg()).rows;
   function rsum(f){return rows.filter(f).reduce(function(a,r){return a+(r.pnl||0);},0);}
   var g=el("div","sum");
-  [["이번 달 실현",rsum(function(r){return r.t.date.slice(0,7)===mo;})],["올해 실현",rsum(function(r){return r.t.date.slice(0,4)===yr;})],
-   ["전체 실현",rsum(function(){return true;})],["수수료+세금",-P.reduce(function(a,p){return a+p.fees+p.taxes;},0)]].forEach(function(x){
-    var c=el("div","card"); c.append(el("div","sub",x[0]), el("b",cls(x[1]),sgn(x[1]))); g.append(c); });
+  needQuotes();
+  var ev=P.filter(function(p){return p.qty>0;}).map(evalPos), have=ev.filter(Boolean), unr=have.reduce(function(a,e){return a+e.pnl;},0), mv=have.reduce(function(a,e){return a+e.amt;},0);
+  var allQ=have.length===ev.length;
+  [["전체 실현",rsum(function(){return true;})],["미실현(평가)",ev.length?(have.length?unr:null):0,allQ?"":"시세 받는 중…"],
+   ["이번 달 실현",rsum(function(r){return r.t.date.slice(0,7)===mo;})],["올해 실현",rsum(function(r){return r.t.date.slice(0,4)===yr;})],
+   ["수수료+세금",-P.reduce(function(a,p){return a+p.fees+p.taxes;},0)],["보유 평가금액",have.length?mv:null,"",true]].forEach(function(x){
+    var c=el("div","card"); c.append(el("div","sub",x[0]), el("b",x[3]?"":cls(x[1]||0),x[1]==null?"–":(x[3]?won(x[1]):sgn(x[1]))));
+    if(x[2]) c.append(el("div","meta",x[2])); g.append(c); });
   m.append(g);
   var hold=P.filter(function(p){return p.qty>0;}).sort(function(a,b){return b.cost-a.cost;}), done=P.filter(function(p){return p.qty===0;}).sort(function(a,b){return a.last<b.last?1:-1;});
   m.append(el("div","day","보유 중 "+hold.length+"종목"));
@@ -144,13 +160,15 @@ function drawPos(m){
   hold.forEach(function(p){ var c=el("div","card"); var top=el("div","row"); var n=el("b",null,p.name); if(p.etf) n.append(el("span","etf","ETF"));
     top.append(n, el("span",null,p.qty.toLocaleString()+"주")); c.append(top);
     c.append(el("div","meta","평균 매수가 "+won(p.avg)+" · 매입금액 "+won(p.cost)+(p.realized?" · 실현 "+sgn(p.realized):"")));
+    var e=evalPos(p); if(e){ var ln=el("div","row"); ln.style.marginTop="4px";
+      ln.append(el("span","sub","현재가 "+won(e.p)+(e.day!=null?" ("+(e.day>0?"+":"")+e.day.toFixed(2)+"%)":"")), el("b",cls(e.pnl),"미실현 "+sgn(e.pnl)+" ("+(e.pct>0?"+":"")+e.pct.toFixed(2)+"%)")); c.append(ln); }
     if(p.unknown) c.append(el("div","meta","⚠ 매수 기록보다 많이 판 기록이 있어요(가져오기 전 보유분). 수량이 실제와 다르면 '직접 입력'으로 맞춰 주세요."));
     c.onclick=function(){ openDetail(p.name); }; m.append(c); });
   m.append(el("div","day","정리 완료 "+done.length+"종목"));
   done.forEach(function(p){ var c=el("div","tr"); var nm=el("div","nm"); var n=el("b",null,p.name); if(p.etf) n.append(el("span","etf","ETF")); nm.append(n);
     nm.append(el("div","meta",p.first.slice(5)+" ~ "+p.last.slice(5)+" · 거래 "+p.trades+"건"+(p.unknown?" · ⚠ 매수 기록 일부 없음":"")));
     c.append(nm, el("div","r "+cls(p.realized),sgn(p.realized))); c.onclick=function(){ openDetail(p.name); }; m.append(c); });
-  m.append(el("div","meta","실현 손익 = (매도가 − 평균 매수가) × 수량 − 수수료 − 거래세. 평균 매수가는 이동평균(증권사와 같은 방식). 국내 ETF·ETN은 거래세 없음."));
+  m.append(el("div","meta","실현 손익 = (매도가 − 평균 매수가) × 수량 − 수수료 − 거래세. 미실현 = 지금 가격에 다 판다고 할 때(매도 수수료·거래세 차감, 네이버 시세·1분마다 갱신). 평균 매수가는 이동평균(증권사와 같은 방식). 국내 ETF·ETN은 거래세 없음."));
 }
 
 // ── 설정 ──
@@ -248,7 +266,8 @@ window.onSync=function(m){ toast(m); if(tab==="set") reload(); };
 
 $("#ver").textContent=N.version();
 reload(); setTab("list");
-latest(function(u){ upd=u; banner(); });   // 열 때마다 새 버전 확인 → 있으면 위에 업데이트 버튼
+latest(function(u){ upd=u; banner(); });
+setInterval(function(){ if(tab==="pos"&&!document.hidden) needQuotes(); },60000);   // 종목별 화면이면 1분마다 시세 갱신   // 열 때마다 새 버전 확인 → 있으면 위에 업데이트 버튼
 </script>
 </body>
 </html>
