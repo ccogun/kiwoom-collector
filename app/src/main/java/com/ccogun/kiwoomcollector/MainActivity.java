@@ -48,6 +48,8 @@ public class MainActivity extends Activity {
                 return false;
             }
         });
+        // 확인창(confirm)·알림창을 띄우려면 필요 — 없으면 '업데이트'·'삭제' 확인이 조용히 취소됨
+        web.setWebChromeClient(new android.webkit.WebChromeClient());
         web.addJavascriptInterface(new Bridge(), "Native");
         web.loadUrl("file:///android_asset/index.html");
         setContentView(web);
