@@ -229,8 +229,9 @@ public class Sync {
             st.put("asked", asked);
             Store.saveSettings(ctx, st);
             if (done.isEmpty()) {
-                String m = "주식 앱 확인 완료 — 바꿀 것 없음 (" + why + ")";
+                String m = "주식 앱 연결 확인 완료 — 바꿀 것 없음 (" + why + ")";
                 st.put("lastSync", now); Store.saveSettings(ctx, st);
+                if (!"체결".equals(why)) Store.log(ctx, m);
                 return m;
             }
             hj.put("items", keep);

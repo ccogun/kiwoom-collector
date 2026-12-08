@@ -175,6 +175,19 @@ public class MainActivity extends Activity {
             startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
         }
 
+        /** 새 버전 APK를 받아 바로 설치 화면 띄우기(앱 안 업데이트) */
+        @JavascriptInterface public void installUpdate(String url) {
+            if (!getPackageManager().canRequestPackageInstalls()) {
+                callback("onInstall", "업데이트하려면 '이 출처 허용'을 켜고 돌아와 다시 눌러 주세요");
+                startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+                return;
+            }
+            new Thread(() -> {
+                String r = Updater.install(MainActivity.this, url);
+                if (r != null) callback("onInstall", r);
+            }).start();
+        }
+
         @JavascriptInterface public String version() {
             try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return "?"; }
         }
