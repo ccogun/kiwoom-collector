@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>체결 수집기</title>
+<style>
+  :root{--bg:#0f1115;--card:#171a21;--line:#262b36;--text:#e8eaf0;--sub:#8b93a7;--accent:#8b7cf6;--up:#ef4444;--down:#3b82f6;--ok:#22c55e;--warn:#f59e0b}
+  *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;font-size:15px;-webkit-tap-highlight-color:transparent}
+  header{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 16px 0}
+  h1{font-size:18px;margin:0 0 10px}
+  .tabs{display:flex;gap:6px;border-bottom:1px solid var(--line)}
+  .tabs button{flex:1;padding:10px 0;background:none;border:none;color:var(--sub);font-size:15px;border-bottom:2px solid transparent}
+  .tabs button.on{color:var(--text);border-bottom-color:var(--accent);font-weight:700}
+  main{padding:12px 16px 90px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .sub{color:var(--sub);font-size:13px}.meta{color:var(--sub);font-size:12px;margin-top:3px}
+  .day{color:var(--sub);font-size:13px;margin:14px 2px 6px;display:flex;justify-content:space-between}
+  .tr{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line)}
+  .tr .nm{flex:1;min-width:0}.tr .nm b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tr .r{text-align:right;white-space:nowrap}
+  .b{display:inline-block;font-size:12px;font-weight:700;padding:2px 7px;border-radius:6px}
+  .buy{background:rgba(239,68,68,.15);color:var(--up)}.sell{background:rgba(59,130,246,.15);color:var(--down)}
+  .etf{background:rgba(234,179,8,.15);color:#ca8a04;font-size:11px;padding:1px 5px;border-radius:5px;margin-left:4px;font-weight:600}
+  .up{color:var(--up)}.down{color:var(--down)}
+  .btn{display:block;width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:15px;margin-top:8px}
+  .btn.p{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+  input,select{width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-size:15px}
+  label{display:block;font-size:13px;color:var(--sub);margin:10px 0 4px}
+  .st{font-weight:700}.st.ok{color:var(--ok)}.st.no{color:var(--warn)}
+  .fab{position:fixed;right:18px;bottom:22px;width:56px;height:56px;border-radius:28px;background:var(--accent);color:#fff;border:none;font-size:28px;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+  .chip{display:inline-flex;gap:6px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:5px 12px;font-size:13px;margin-bottom:8px}
+  .sum{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+  .sum .card{margin:0}.sum b{display:block;font-size:17px;margin-top:3px}
+  #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#333a48;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:88%;text-align:center;z-index:20}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;z-index:10}
+  .sheet{background:var(--bg);width:100%;max-height:88vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px}
+  .seg{display:flex;gap:6px}.seg button{flex:1;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:15px}
+  .seg button.on.buy{background:var(--up);color:#fff;border-color:var(--up)}.seg button.on.sell{background:var(--down);color:#fff;border-color:var(--down)}
+  .empty{text-align:center;color:var(--sub);padding:40px 10px;line-height:1.7}
+  .log{font-size:12px;color:var(--sub);padding:6px 0;border-bottom:1px solid var(--line)}
+</style>
+</head>
+<body>
+<header>
+  <h1>체결 수집기 <span class="sub" id="ver"></span></h1>
+  <div class="tabs"><button data-t="list" class="on">거래 내역</button><button data-t="pos">종목별</button><button data-t="set">설정</button></div>
+</header>
+<main id="main"></main>
+<button class="fab" id="fab" title="직접 입력">+</button>
+<div id="toast"></div>
+<script src="logic.js"></script>
+<script>
+"use strict";
+var N = window.Native || { getTrades:function(){return localStorage.t||"[]";}, saveTrades:function(j){localStorage.t=j;}, getSettings:function(){return localStorage.s||"{}";},
+  setSetting:function(k,v){var s=JSON.parse(localStorage.s||"{}");s[k]=JSON.parse(v);localStorage.s=JSON.stringify(s);}, setToken:function(){}, getLog:function(){return "[]";}, log:function(){},
+  notifEnabled:function(){return false;}, openNotifSettings:function(){}, pickTxt:function(){}, pickBackup:function(){}, exportBackup:function(){}, syncNow:function(){}, openUrl:function(u){open(u);}, version:function(){return "dev";} };
+var tab="list", filt=null, trades=[], S={};
+function $(s){return document.querySelector(s);}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
+function won(v){return Math.round(v).toLocaleString("ko-KR")+"원";}
+function sgn(v){return (v>0?"+":"")+Math.round(v).toLocaleString("ko-KR")+"원";}
+function cls(v){return v>0?"up":v<0?"down":"";}
+function cfg(){return {fee:S.fee!=null?S.fee:0.00015, tax:S.tax!=null?S.tax:0.002};}
+window.toast=function(m){var t=$("#toast");t.textContent=m;t.style.opacity=1;clearTimeout(t._h);t._h=setTimeout(function(){t.style.opacity=0;},2600);};
+window.reload=function(){ try{trades=JSON.parse(N.getTrades());}catch(e){trades=[];} try{S=JSON.parse(N.getSettings());}catch(e){S={};} draw(); };
+window.goBack=function(){ if($(".modal")){ $(".modal").remove(); return true; } if(filt){ filt=null; draw(); return true; } if(tab!=="list"){ setTab("list"); return true; } return false; };
+function setTab(t){ tab=t; document.querySelectorAll(".tabs button").forEach(function(b){b.classList.toggle("on",b.dataset.t===t);}); $("#fab").style.display=t==="list"?"":"none"; draw(); scrollTo(0,0); }
+document.querySelectorAll(".tabs button").forEach(function(b){ b.onclick=function(){ filt=null; setTab(b.dataset.t); }; });
+function save(){ N.saveTrades(JSON.stringify(trades)); }
+function longPress(node,fn){ var h; node.addEventListener("touchstart",function(){h=setTimeout(fn,600);},{passive:true});
+  ["touchend","touchmove","touchcancel"].forEach(function(e){node.addEventListener(e,function(){clearTimeout(h);},{passive:true});}); node.addEventListener("contextmenu",function(e){e.preventDefault();fn();}); }
+
+function draw(){ var m=$("#main"); m.innerHTML=""; if(tab==="list") drawList(m); else if(tab==="pos") drawPos(m); else drawSet(m); }
+
+// ── 거래 내역 ──
+function drawList(m){
+  var R=KC.positions(trades,cfg()).rows.filter(function(r){return !filt||r.t.name===filt;}).reverse();
+  if(filt){ var c=el("div","chip"); c.append(el("span",null,filt+" 거래만"), el("b",null,"✕")); c.onclick=function(){filt=null;draw();}; m.append(c); }
+  if(!R.length){ var e=el("div","empty"); e.innerHTML="아직 체결 내역이 없어요.<br>설정에서 <b>알림 접근</b>을 켜면 앞으로 오는 키움 체결 알림이 자동으로 쌓이고,<br><b>카톡 txt 가져오기</b>로 지난 내역도 넣을 수 있어요."; m.append(e); return; }
+  var day=null;
+  R.forEach(function(r){ var t=r.t;
+    if(t.date!==day){ day=t.date; var d=el("div","day"); var sum=R.filter(function(x){return x.t.date===day&&x.pnl!=null;}).reduce(function(a,x){return a+x.pnl;},0);
+      d.append(el("span",null,day.replace(/-/g,". ")+" ("+"일월화수목금토"[new Date(day+"T00:00").getDay()]+")"));
+      if(sum){ var s=el("span",cls(sum),"실현 "+sgn(sum)); d.append(s); } m.append(d); }
+    var row=el("div","tr");
+    var nm=el("div","nm"); var b=el("b",null,t.name); nm.append(b);
+    nm.append(el("div","meta",t.time+" · "+t.qty.toLocaleString()+"주 × "+won(t.price)+(t.src==="txt"?" · 가져옴":t.src==="manual"?" · 직접 입력":"")));
+    var badge=el("span","b "+t.side,t.side==="buy"?"매수":"매도");
+    var r2=el("div","r"); r2.append(el("div",null,won(r.amt)));
+    if(r.pnl!=null) r2.append(el("div","meta "+cls(r.pnl),sgn(r.pnl)));
+    else if(t.side==="sell") r2.append(el("div","meta","매수 기록 없음"));
+    row.append(badge,nm,r2);
+    row.onclick=function(){ filt=filt?null:t.name; draw(); };
+    longPress(row,function(){ if(confirm(t.name+" "+(t.side==="buy"?"매수":"매도")+" "+t.qty+"주 기록을 지울까요?")){ trades=trades.filter(function(x){return x.id!==t.id;}); save(); draw(); toast("지웠어요"); } });
+    m.append(row); });
+  m.append(el("div","meta","행을 누르면 그 종목만 보기, 길게 누르면 삭제"));
+}
+
+// ── 종목별 ──
+function drawPos(m){
+  var Pz=KC.positions(trades,cfg()).pos, P=Object.keys(Pz).map(function(k){return Pz[k];});
+  var yr=String(new Date().getFullYear()), mo=new Date().toISOString().slice(0,7);
+  var rows=KC.positions(trades,cfg()).rows;
+  function rsum(f){return rows.filter(f).reduce(function(a,r){return a+(r.pnl||0);},0);}
+  var g=el("div","sum");
+  [["이번 달 실현",rsum(function(r){return r.t.date.slice(0,7)===mo;})],["올해 실현",rsum(function(r){return r.t.date.slice(0,4)===yr;})],
+   ["전체 실현",rsum(function(){return true;})],["수수료+세금",-P.reduce(function(a,p){return a+p.fees+p.taxes;},0)]].forEach(function(x){
+    var c=el("div","card"); c.append(el("div","sub",x[0]), el("b",cls(x[1]),sgn(x[1]))); g.append(c); });
+  m.append(g);
+  var hold=P.filter(function(p){return p.qty>0;}).sort(function(a,b){return b.cost-a.cost;}), done=P.filter(function(p){return p.qty===0;}).sort(function(a,b){return a.last<b.last?1:-1;});
+  m.append(el("div","day","보유 중 "+hold.length+"종목"));
+  if(!hold.length) m.append(el("div","meta","보유 중인 종목이 없어요."));
+  hold.forEach(function(p){ var c=el("div","card"); var top=el("div","row"); var n=el("b",null,p.name); if(p.etf) n.append(el("span","etf","ETF"));
+    top.append(n, el("span",null,p.qty.toLocaleString()+"주")); c.append(top);
+    c.append(el("div","meta","평균 매수가 "+won(p.avg)+" · 매입금액 "+won(p.cost)+(p.realized?" · 실현 "+sgn(p.realized):"")));
+    if(p.unknown) c.append(el("div","meta","⚠ 매수 기록보다 많이 판 기록이 있어요(가져오기 전 보유분). 수량이 실제와 다르면 '직접 입력'으로 맞춰 주세요."));
+    c.onclick=function(){ filt=p.name; setTab("list"); }; m.append(c); });
+  m.append(el("div","day","정리 완료 "+done.length+"종목"));
+  done.forEach(function(p){ var c=el("div","tr"); var nm=el("div","nm"); var n=el("b",null,p.name); if(p.etf) n.append(el("span","etf","ETF")); nm.append(n);
+    nm.append(el("div","meta",p.first.slice(5)+" ~ "+p.last.slice(5)+" · 거래 "+p.trades+"건"+(p.unknown?" · ⚠ 매수 기록 일부 없음":"")));
+    c.append(nm, el("div","r "+cls(p.realized),sgn(p.realized))); c.onclick=function(){ filt=p.name; setTab("list"); }; m.append(c); });
+  m.append(el("div","meta","실현 손익 = (매도가 − 평균 매수가) × 수량 − 수수료 − 거래세. 평균 매수가는 이동평균(증권사와 같은 방식). 국내 ETF·ETN은 거래세 없음."));
+}
+
+// ── 설정 ──
+function drawSet(m){
+  var on=N.notifEnabled();
+  var c1=el("div","card"); c1.append(el("b",null,"① 체결 알림 자동 수집"));
+  var st=el("div","st "+(on?"ok":"no"),on?"✅ 켜져 있어요":"⚠ 꺼져 있어요 — 아래 버튼으로 '체결 수집기'를 허용하세요"); c1.append(st);
+  c1.append(el("div","meta","카카오톡 '키움증권 체결알림' 알림만 읽어요. PC 카톡에 로그인돼 있으면 폰 알림이 안 울릴 수 있어요(카톡 설정 → 알림 → 'PC 버전 사용 중 모바일 알림' 켜기). 카톡 알림 미리보기도 켜 두세요."));
+  var b1=el("button","btn"+(on?"":" p"),"알림 접근 설정 열기"); b1.onclick=function(){N.openNotifSettings();}; c1.append(b1); m.append(c1);
+
+  var c2=el("div","card"); c2.append(el("b",null,"② 주식 분석 앱에 반영"));
+  c2.append(el("div","meta","전량 매도하면 주식 앱의 손절·익절 알림을 바로 멈추고, 추가 매수 시 평균가를 고쳐요. 올라가는 건 종목·평균 매수가·보유 여부뿐(수량·금액 없음)."));
+  c2.append(el("div","st "+(S.hasToken?"ok":"no"),S.hasToken?"✅ 토큰 저장됨":"⚠ GitHub 토큰이 필요해요"));
+  var lb=el("label",null,"GitHub 토큰 (stock-picks 저장소 · Contents 읽기/쓰기 — 주식 앱에 넣은 것과 같은 토큰 가능)");
+  var inp=el("input"); inp.type="password"; inp.placeholder=S.hasToken?"(저장됨 — 바꿀 때만 입력)":"github_pat_…";
+  var b2=el("button","btn","토큰 저장"); b2.onclick=function(){ if(!inp.value.trim()) return toast("토큰을 붙여넣어 주세요"); N.setToken(inp.value.trim()); inp.value=""; reload(); toast("저장했어요. 연결 확인 중…"); N.syncNow(); };
+  var b3=el("button","btn","지금 반영하기"); b3.onclick=function(){ toast("확인 중…"); N.syncNow(); };
+  var lt=el("a",null,"토큰 만들기 화면 열기 ↗"); lt.href="#"; lt.style.cssText="display:block;margin-top:8px;color:var(--accent);font-size:13px"; lt.onclick=function(e){e.preventDefault();N.openUrl("https://github.com/settings/personal-access-tokens/new");};
+  c2.append(lb,inp,b2,b3,lt);
+  if(S.lastSync) c2.append(el("div","meta","마지막 확인 "+new Date(S.lastSync).toLocaleString("ko-KR")));
+  m.append(c2);
+
+  var c3=el("div","card"); c3.append(el("b",null,"③ 지난 내역 가져오기"));
+  c3.append(el("div","meta","카카오톡 '키움증권 체결알림' 채팅방 → ≡ 메뉴 → 설정(⚙) → 대화 내용 내보내기 → '텍스트만 보내기'로 저장한 txt를 고르세요. 같은 내역은 두 번 들어가지 않아요."));
+  var b4=el("button","btn p","카톡 txt 파일 고르기"); b4.onclick=function(){N.pickTxt();}; c3.append(b4); m.append(c3);
+
+  var c4=el("div","card"); c4.append(el("b",null,"④ 수수료·세금 (키움 기준)"));
+  var f=el("input"); f.type="number"; f.step="0.0001"; f.value=((cfg().fee)*100).toFixed(4); var t=el("input"); t.type="number"; t.step="0.01"; t.value=((cfg().tax)*100).toFixed(2);
+  var lf=el("label",null,"매매 수수료율 % (영웅문 온라인 기본 0.015, 할인 이벤트면 그 값)"), ltx=el("label",null,"매도 거래세 % (2026년 코스피·코스닥 0.20, ETF는 자동 면제)");
+  var b5=el("button","btn","저장"); b5.onclick=function(){ var fv=+f.value/100, tv=+t.value/100; if(!(fv>=0&&fv<0.01&&tv>=0&&tv<0.01)) return toast("값을 확인해 주세요"); N.setSetting("fee",JSON.stringify(fv)); N.setSetting("tax",JSON.stringify(tv)); reload(); toast("저장했어요"); };
+  c4.append(lf,f,ltx,t,b5); m.append(c4);
+
+  var c5=el("div","card"); c5.append(el("b",null,"⑤ 백업"));
+  c5.append(el("div","meta","거래 내역은 이 폰에만 있어요. 폰을 바꾸거나 앱을 지우기 전에 백업 파일을 저장해 두세요(토큰은 백업에 안 들어가요)."));
+  var b6=el("button","btn","백업 파일 저장"); b6.onclick=function(){ N.exportBackup(JSON.stringify({app:"kiwoom-collector",at:new Date().toISOString(),trades:trades,settings:{fee:cfg().fee,tax:cfg().tax}}), "체결내역_"+new Date().toISOString().slice(0,10)+".json"); };
+  var b7=el("button","btn","백업 파일 불러오기"); b7.onclick=function(){N.pickBackup();}; c5.append(b6,b7); m.append(c5);
+
+  var c6=el("div","card"); c6.append(el("b",null,"⑥ 업데이트")); var vs=el("div","meta","현재 버전 "+N.version()); c6.append(vs);
+  var b8=el("button","btn","새 버전 확인"); b8.onclick=checkUpdate; c6.append(b8); m.append(c6);
+
+  var c7=el("div","card"); c7.append(el("b",null,"기록"));
+  var L=[]; try{L=JSON.parse(N.getLog());}catch(e){}
+  if(!L.length) c7.append(el("div","meta","아직 기록이 없어요."));
+  L.slice(-40).reverse().forEach(function(x){ c7.append(el("div","log",new Date(x.t).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})+"  "+x.m)); });
+  m.append(c7);
+}
+
+function checkUpdate(){ toast("확인 중…");
+  fetch("https://api.github.com/repos/ccogun/kiwoom-collector/releases/latest").then(function(r){return r.json();}).then(function(j){
+    var tag=String(j.tag_name||"").replace(/^v/,""), cur=N.version(), a=(j.assets||[]).find(function(x){return /\.apk$/.test(x.name);});
+    if(!tag) return toast("확인하지 못했어요");
+    var newer=(+tag.split(".")[1]||0)>(+String(cur).split(".")[1]||0);
+    if(newer&&a){ if(confirm("새 버전 "+tag+"이 있어요. 받을까요?\n(받은 파일을 열어 설치하면 내역은 그대로 남아요)")) N.openUrl(a.browser_download_url); }
+    else toast("최신 버전이에요 ("+cur+")"); }).catch(function(){toast("확인하지 못했어요");}); }
+
+// ── 직접 입력 ──
+$("#fab").onclick=function(){ var bg=el("div","modal"), sh=el("div","sheet"); bg.append(sh); bg.onclick=function(e){if(e.target===bg)bg.remove();};
+  sh.append(el("b",null,"체결 직접 입력"), el("div","meta","알림을 놓쳤거나, 수집기 설치 전부터 가진 종목의 보유분을 넣을 때 써요."));
+  var side="buy", seg=el("div","seg"), bb=el("button","buy on","매수"), bs=el("button","sell","매도"); seg.append(bb,bs); seg.style.marginTop="10px";
+  bb.onclick=function(){side="buy";bb.className="buy on";bs.className="sell";}; bs.onclick=function(){side="sell";bs.className="sell on";bb.className="buy";};
+  var names=Array.from(new Set(trades.map(function(t){return t.name;}))), dl=el("datalist"); dl.id="nms"; names.forEach(function(n){var o=el("option");o.value=n;dl.append(o);});
+  var n=el("input"); n.setAttribute("list","nms"); n.placeholder="종목명 (예: TIGER 인버스)";
+  var q=el("input"); q.type="number"; q.placeholder="수량(주)"; var p=el("input"); p.type="number"; p.placeholder="체결가(원)";
+  var d=el("input"); d.type="date"; d.value=new Date(Date.now()+9*3600e3).toISOString().slice(0,10); var tm=el("input"); tm.type="time"; tm.value="09:00";
+  var ok=el("button","btn p","추가");
+  ok.onclick=function(){ var qq=+q.value, pp=+p.value, nn=n.value.trim(); if(!nn||!(qq>0)||!(pp>0)) return toast("종목·수량·가격을 넣어 주세요");
+    var ts=new Date(d.value+"T"+(tm.value||"09:00")).getTime();
+    trades.push({id:"m:"+Date.now(),ts:ts,date:d.value,time:tm.value||"09:00",name:nn,side:side,qty:qq,price:pp,src:"manual"}); trades.sort(function(a,b){return a.ts-b.ts;}); save();
+    bg.remove(); draw(); toast("추가했어요"); N.syncNow(); };
+  [seg,el("label",null,"종목명"),n,dl,el("label",null,"수량"),q,el("label",null,"체결가"),p,el("label",null,"날짜·시각"),d,tm,ok].forEach(function(x){sh.append(x);});
+  document.body.append(bg); };
+
+// ── 네이티브 콜백 ──
+window.onTxt=function(text){ var add=KC.parseKakaoTxt(text);
+  if(!add.length){ toast("체결 알림을 찾지 못했어요. '키움증권 체결알림' 대화방 txt가 맞는지 확인해 주세요."); N.log("txt 가져오기: 체결 0건"); return; }
+  try{trades=JSON.parse(N.getTrades());}catch(e){}
+  var r=KC.merge(trades,add); trades=r.list; save(); draw();
+  var msg="가져오기: 새로 "+r.added+"건, 이미 있던 "+r.dup+"건 ("+add[0].date+" ~ "+add[add.length-1].date+")"; N.log(msg); toast(msg);
+  if(r.added) N.syncNow(); };
+window.onBackup=function(text){ try{ var j=JSON.parse(text); if(!Array.isArray(j.trades)) throw 0;
+    try{trades=JSON.parse(N.getTrades());}catch(e){}
+    var ids={}; trades.forEach(function(t){ids[t.id]=1;}); var n=0; j.trades.forEach(function(t){ if(!ids[t.id]){ trades.push(t); ids[t.id]=1; n++; } });
+    trades.sort(function(a,b){return a.ts-b.ts;}); save();
+    if(j.settings){ if(j.settings.fee!=null) N.setSetting("fee",JSON.stringify(j.settings.fee)); if(j.settings.tax!=null) N.setSetting("tax",JSON.stringify(j.settings.tax)); }
+    reload(); toast("백업에서 "+n+"건을 불러왔어요"); N.log("백업 불러오기: "+n+"건"); }catch(e){ toast("백업 파일이 아니에요"); } };
+window.onSync=function(m){ toast(m); if(tab==="set") reload(); };
+
+$("#ver").textContent=N.version();
+reload(); setTab("list");
+</script>
+</body>
+</html>

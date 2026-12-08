@@ -1,0 +1,35 @@
+name: build
+# APK 빌드 → GitHub 릴리스(v1.N)로 올림. main에 앱 코드가 바뀌면 자동, 수동 실행도 가능
+on:
+  push:
+    branches: [main]
+    paths: ["app/**", "build.gradle", "settings.gradle", ".github/workflows/build.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: build
+  cancel-in-progress: false
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - name: 해석 로직 테스트
+        run: node test/t.js
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "17"}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: "8.7"}
+      - name: Build
+        run: gradle --no-daemon assembleRelease -Pvc=${{ github.run_number }}
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk kiwoom-collector.apk
+          gh release create "v1.${{ github.run_number }}" kiwoom-collector.apk \
+            --title "체결 수집기 1.${{ github.run_number }}" \
+            --notes "$(git log -1 --pretty=%B)" --latest

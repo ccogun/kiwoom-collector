@@ -1,0 +1,35 @@
+plugins { id 'com.android.application' }
+
+def vc = (project.findProperty('vc') ?: '1') as Integer
+
+android {
+    namespace 'com.ccogun.kiwoomcollector'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.ccogun.kiwoomcollector'
+        minSdk 26
+        targetSdk 34
+        versionCode vc
+        versionName "1.${vc}"
+    }
+    // 개인용 앱 — 업데이트 때 같은 서명이 필요해 서명 키를 저장소에 둠(비밀 정보 아님: 거래 데이터·토큰은 폰에만)
+    signingConfigs {
+        release {
+            storeFile file('../release.keystore')
+            storePassword 'kcollector'
+            keyAlias 'kc'
+            keyPassword 'kcollector'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+        debug { signingConfig signingConfigs.release }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
