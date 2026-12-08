@@ -57,6 +57,12 @@ public class Sync {
             long q = t.optLong("qty");
             double pr = t.optDouble("price");
             String d = t.optString("date");
+            if ("adjust".equals(t.optString("side"))) {   // 보유 수정(직접 맞춘 수량·평균가)
+                if (p.qty == 0 && q > 0) p.openSince = d;
+                p.qty = q; p.cost = q * pr; p.unknown = false; p.lastBuyDate = d;
+                p.lastDate = d; p.lastSide = "buy";
+                continue;
+            }
             if ("buy".equals(t.optString("side"))) {
                 if (p.qty == 0) { p.openSince = d; p.unknown = false; }
                 p.qty += q; p.cost += q * pr; p.lastBuyDate = d;

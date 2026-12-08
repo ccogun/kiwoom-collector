@@ -110,6 +110,11 @@
         bought: 0, sold: 0, first: t.date, last: t.date, unknown: 0, trades: 0, etf: isEtf(t.name) });
       var amt = t.qty * t.price, f = Math.floor(amt * fee / 10) * 10, r = { t: t, amt: amt, fee: f, tax: 0, pnl: null };
       p.trades++; p.last = t.date; p.fees += f;
+      if (t.side === "adjust") {   // 보유 수정: 수량·평균가를 이 값으로 맞춤(손익 영향 없음)
+        r.fee = 0; p.fees -= f; amt = t.qty * t.price; r.amt = amt;
+        p.qty = t.qty; p.cost = t.qty * t.price; p.bfee = 0; p.unknown = false;
+        r.qtyAfter = p.qty; r.avgAfter = p.qty ? p.cost / p.qty : 0; rows.push(r); return;
+      }
       if (t.side === "buy") {
         p.qty += t.qty; p.cost += amt; p.bfee += f; p.bought += amt;
       } else {

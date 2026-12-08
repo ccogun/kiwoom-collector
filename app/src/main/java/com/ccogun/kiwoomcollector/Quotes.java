@@ -38,15 +38,14 @@ public class Quotes {
         try {
             JSONObject j = new JSONObject(get("https://ac.stock.naver.com/ac?target=stock&q=" + URLEncoder.encode(name, "UTF-8")));
             JSONArray items = j.optJSONArray("items");
-            String want = Sync.norm(name), first = "";
+            String want = Sync.norm(name); 
             for (int i = 0; items != null && i < items.length(); i++) {
                 JSONObject it = items.optJSONObject(i);
                 if (it == null || !"KOR".equals(it.optString("nationCode"))) continue;
                 String cd = it.optString("code");
-                if (first.isEmpty()) first = cd;
                 if (Sync.norm(it.optString("name")).equals(want)) { c = cd; break; }
             }
-            if (c.isEmpty()) c = first;
+            // 이름이 정확히 같은 종목만(다른 종목 시세를 잘못 붙이지 않게)
             if (!c.isEmpty()) codes.put(name, c);
         } catch (Exception ignored) { }
         return c;

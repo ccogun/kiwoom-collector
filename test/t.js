@@ -57,3 +57,7 @@ assert.strictEqual(one.length,1); assert.strictEqual(one[0].name,"TIGER 인버�
 const two=K.parseBody("[키움]체결통보\n세아베스틸지주\n매수5주\n평균단가38,000원\n[키움]체결통보\nTIGER 인버스\n매도200주\n평균단가1,398원");
 assert.strictEqual(two.length,2); assert.strictEqual(two[0].name,"세아베스틸지주");
 console.log("OK2");
+const adj=K.positions([{id:"x1",ts:1,date:"2026-12-01",time:"09:00",name:"옵티코어",side:"buy",qty:100,price:8000},
+  {id:"x2",ts:2,date:"2026-12-08",time:"12:00",name:"옵티코어",side:"adjust",qty:470,price:7839},
+  {id:"x3",ts:3,date:"2026-12-08",time:"13:00",name:"옵티코어",side:"sell",qty:70,price:8450}],{fee:0.00015,tax:0.002}).pos["옵티코어"];
+assert.strictEqual(adj.qty,400); assert.ok(Math.abs(adj.avg-7839)<0.01); console.log("OK3", adj.realized);

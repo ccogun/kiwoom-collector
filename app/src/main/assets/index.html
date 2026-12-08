@@ -21,7 +21,7 @@
   .tr .nm{flex:1;min-width:0}.tr .nm b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .tr .r{text-align:right;white-space:nowrap}
   .b{display:inline-block;font-size:12px;font-weight:700;padding:2px 7px;border-radius:6px}
-  .buy{background:rgba(239,68,68,.15);color:var(--up)}.sell{background:rgba(59,130,246,.15);color:var(--down)}
+  .buy{background:rgba(239,68,68,.15);color:var(--up)}.adjust{background:rgba(139,124,246,.18);color:var(--accent)}.sell{background:rgba(59,130,246,.15);color:var(--down)}
   .etf{background:rgba(234,179,8,.15);color:#ca8a04;font-size:11px;padding:1px 5px;border-radius:5px;margin-left:4px;font-weight:600}
   .up{color:var(--up)}.down{color:var(--down)}
   .btn{display:block;width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:15px;margin-top:8px}
@@ -92,7 +92,7 @@ function drawList(m){
       nm.append(el("div","meta",(g.n>1?g.n+"건 · ":"")+g.qty.toLocaleString()+"주 · 평균 "+won(g.amt/g.qty)));
       var r2=el("div","r"); r2.append(el("div",null,won(g.amt)));
       if(g.hasPnl) r2.append(el("div","meta "+cls(g.pnl),sgn(g.pnl))); else if(g.unk) r2.append(el("div","meta","매수 기록 없음"));
-      row.append(el("span","b "+g.side,g.side==="buy"?"매수":"매도"), nm, r2);
+      row.append(el("span","b "+g.side,g.side==="buy"?"매수":g.side==="adjust"?"수정":"매도"), nm, r2);
       row.onclick=function(){ openDetail(g.name, d); };
       m.append(row); }); });
   m.append(el("div","meta","같은 날 같은 종목은 평균가로 묶어 보여줘요. 종목을 누르면 체결 하나하나와 보유 현황이 보여요."));
@@ -109,19 +109,20 @@ function openDetail(name, focusDay){
     var e=evalPos(p);
     [["보유",p.qty?p.qty.toLocaleString()+"주":"없음 (정리 완료)"],["평균 매수가",p.qty?won(p.avg):"–"],["실현 손익",sgn(p.realized),cls(p.realized)],
      ["미실현(평가)",e?sgn(e.pnl)+" ("+(e.pct>0?"+":"")+e.pct.toFixed(2)+"%)":(p.qty?"–":"0원"),e?cls(e.pnl):""],
-     ["현재가",e?won(e.p):"–"],["수수료+세금",sgn(-(p.fees+p.taxes))]].forEach(function(a){
+     ["현재가",e?won(e.p)+(Q[name]&&Q[name].code?" ("+Q[name].code+")":""):"–"],["수수료+세금",sgn(-(p.fees+p.taxes))]].forEach(function(a){
       var c=el("div","card"); c.append(el("div","sub",a[0]), el("b",a[2]||"",a[1])); g.append(c); });
     sh.append(g);
-    if(p.unknown) sh.append(el("div","meta","⚠ 매수 기록보다 많이 판 기록이 있어요(가져오기 전 보유분). '+ 직접 입력'으로 보유분을 넣으면 맞춰져요.")); }
+    if(p.unknown) sh.append(el("div","meta","⚠ 매수 기록보다 많이 판 기록이 있어요(가져오기 전 보유분). 아래 '보유 수정'으로 실제 수량·평균가를 맞춰 주세요.")); }
+  var fx=el("button","btn","보유 수정 (수량·평균 매수가 맞추기)"); fx.onclick=function(){ bg.remove(); openAdjust(name, p); }; sh.append(fx);
   var day=null, focusEl=null;
   R.forEach(function(r){ var t=r.t;
     if(t.date!==day){ day=t.date; var hd=el("div","day",day.replace(/-/g,". ")); sh.append(hd); if(day===focusDay&&!focusEl) focusEl=hd; }
     var row=el("div","tr"); var nm=el("div","nm");
     nm.append(el("b",null,t.time+"  "+t.qty.toLocaleString()+"주 × "+won(t.price)));
-    nm.append(el("div","meta",(t.side==="buy"?"매수 후 ":"매도 후 ")+r.qtyAfter.toLocaleString()+"주"+(r.qtyAfter?" · 평균 "+won(r.avgAfter):"")+(t.src==="txt"?" · 가져옴":t.src==="manual"?" · 직접 입력":"")));
+    nm.append(el("div","meta",(t.side==="buy"?"매수 후 ":t.side==="adjust"?"보유 수정 → ":"매도 후 ")+r.qtyAfter.toLocaleString()+"주"+(r.qtyAfter?" · 평균 "+won(r.avgAfter):"")+(t.src==="txt"?" · 가져옴":t.src==="manual"?" · 직접 입력":"")));
     var r2=el("div","r"); r2.append(el("div",null,won(r.amt)));
     if(r.pnl!=null) r2.append(el("div","meta "+cls(r.pnl),sgn(r.pnl)));
-    row.append(el("span","b "+t.side,t.side==="buy"?"매수":"매도"), nm, r2);
+    row.append(el("span","b "+t.side,t.side==="buy"?"매수":t.side==="adjust"?"수정":"매도"), nm, r2);
     longPress(row,function(){ if(confirm(t.date+" "+t.time+" "+(t.side==="buy"?"매수":"매도")+" "+t.qty+"주 기록을 지울까요?")){
       trades=trades.filter(function(z){return z.id!==t.id;}); save(); bg.remove(); draw(); openDetail(name, focusDay); toast("지웠어요"); } });
     sh.append(row); });
@@ -231,6 +232,19 @@ function banner(){ var o=$("#upd"); if(o) o.remove(); if(!upd) return; var b=el(
   b.append(el("span",null,"🔔 새 버전 "+upd.tag+" 있어요")); var k=el("button",null,"업데이트"); k.style.cssText="background:var(--accent);color:#fff;border:none;border-radius:8px;padding:7px 14px;font-weight:700"; k.onclick=doUpdate; b.append(k);
   $("header").after(b); }
 window.onInstall=function(m){ toast(m); };
+
+// ── 보유 수정: 영웅문 잔고와 다를 때 수량·평균가를 맞춤(실현 손익은 그대로) ──
+function openAdjust(name, p){ var bg=el("div","modal"), sh=el("div","sheet"); bg.append(sh); bg.onclick=function(e){if(e.target===bg)bg.remove();};
+  sh.append(el("b",null,name+" 보유 수정"), el("div","meta","영웅문 잔고 화면의 보유 수량과 평균 매입가를 넣으세요. 이후 체결은 이 값에서 이어서 계산돼요."));
+  var q=el("input"); q.type="number"; q.value=p&&p.qty?p.qty:""; q.placeholder="보유 수량(주)";
+  var a=el("input"); a.type="number"; a.step="any"; a.value=p&&p.qty?Math.round(p.avg*100)/100:""; a.placeholder="평균 매수가(원)";
+  var ok=el("button","btn p","저장");
+  ok.onclick=function(){ var qq=+q.value, aa=+a.value; if(!(qq>=0)||(qq>0&&!(aa>0))) return toast("수량·평균가를 확인해 주세요");
+    var now=new Date(), d=new Date(now.getTime()+9*3600e3).toISOString();
+    trades.push({id:"a:"+Date.now(),ts:Date.now(),date:d.slice(0,10),time:d.slice(11,16),name:name,side:"adjust",qty:qq,price:aa||0,src:"manual"});
+    save(); bg.remove(); draw(); openDetail(name); toast("보유를 "+qq.toLocaleString()+"주 · 평균 "+won(aa||0)+"으로 맞췄어요"); N.syncNow(); };
+  [el("label",null,"보유 수량"),q,el("label",null,"평균 매수가"),a,ok].forEach(function(x){sh.append(x);});
+  document.body.append(bg); }
 
 // ── 직접 입력 ──
 $("#fab").onclick=function(){ var bg=el("div","modal"), sh=el("div","sheet"); bg.append(sh); bg.onclick=function(e){if(e.target===bg)bg.remove();};
