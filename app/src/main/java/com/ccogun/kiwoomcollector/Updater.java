@@ -55,8 +55,8 @@ public class Updater {
                         PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
                 s.commit(pend.getIntentSender());
             }
-            Store.log(ctx, "업데이트 파일 받음 — 설치 진행");
-            return null;
+            Store.log(ctx, "업데이트 파일 받음(" + (f.length() / 1024) + "KB) — 설치 진행");
+            return "받았어요. 설치 확인 화면이 뜨면 '업데이트'를 누르세요";
         } catch (Exception e) {
             Store.log(ctx, "업데이트 실패: " + e);
             return "업데이트 실패: " + e.getMessage();
@@ -68,11 +68,23 @@ public class Updater {
         @Override
         public void onReceive(Context ctx, Intent in) {
             int st = in.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+            Store.log(ctx, "업데이트 설치 단계: " + st);
             if (st == PackageInstaller.STATUS_PENDING_USER_ACTION) {
                 Intent confirm = in.getParcelableExtra(Intent.EXTRA_INTENT);
-                if (confirm != null) {
-                    confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    ctx.startActivity(confirm);
+                if (confirm == null) { Store.log(ctx, "업데이트: 설치 확인 화면 정보 없음"); return; }
+                // 화면이 열려 있으면 그 화면에서 띄움(백그라운드에서 화면 띄우기 제한 회피)
+                MainActivity a = MainActivity.current.get();
+                try {
+                    if (a != null) {
+                        a.runOnUiThread(() -> {
+                            try { a.startActivity(confirm); } catch (Exception e) { Store.log(a, "업데이트 확인 화면 실패: " + e); a.callback("onInstall", "설치 화면을 띄우지 못했어요: " + e.getMessage()); }
+                        });
+                    } else {
+                        confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        ctx.startActivity(confirm);
+                    }
+                } catch (Exception e) {
+                    Store.log(ctx, "업데이트 확인 화면 실패: " + e);
                 }
             } else if (st == PackageInstaller.STATUS_SUCCESS) {
                 Store.log(ctx, "업데이트 완료");
