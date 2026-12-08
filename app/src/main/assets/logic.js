@@ -2,7 +2,7 @@
 // 체결 1건 = {id, ts(밀리초), date "YYYY-MM-DD", time "HH:mm", name, side "buy"|"sell", qty, price, src "live"|"txt"}
 (function (root) {
   "use strict";
-  var BODY = /\[키움\]\s*체결통보\s*[\r\n]+\s*([^\r\n]+?)\s*[\r\n]+\s*(매수|매도)\s*([\d,]+)\s*주\s*[\r\n]+\s*평균단가\s*([\d,]+(?:\.\d+)?)\s*원/g;
+  var BODY = /\[키움\]\s*체결통보\s*([\s\S]+?)\s*(매수|매도)\s*([\d,]+)\s*주\s*평균단가\s*([\d,]+(?:\.\d+)?)\s*원/g;   // 줄바꿈이 없어도 읽힘
 
   function num(s) { return +String(s).replace(/,/g, ""); }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
@@ -12,7 +12,7 @@
     var out = [], m;
     BODY.lastIndex = 0;
     while ((m = BODY.exec(String(text || "")))) {
-      out.push({ name: m[1].trim(), side: m[2] === "매수" ? "buy" : "sell", qty: num(m[3]), price: num(m[4]) });
+      out.push({ name: m[1].replace(/\s+/g, " ").trim(), side: m[2] === "매수" ? "buy" : "sell", qty: num(m[3]), price: num(m[4]) });
     }
     return out;
   }

@@ -146,6 +146,13 @@ public class MainActivity extends Activity {
             return flat != null && flat.contains(new ComponentName(MainActivity.this, TradeListener.class).flattenToString());
         }
 
+        @JavascriptInterface public void rebind() {
+            try {
+                android.service.notification.NotificationListenerService.requestRebind(new ComponentName(MainActivity.this, TradeListener.class));
+                Store.log(MainActivity.this, "알림 읽기 다시 연결 요청");
+            } catch (Throwable e) { Store.log(MainActivity.this, "다시 연결 실패: " + e); }
+        }
+
         @JavascriptInterface public void openNotifSettings() {
             startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
         }

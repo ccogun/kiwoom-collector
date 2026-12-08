@@ -52,3 +52,8 @@ assert.strictEqual(a.length,6); assert.strictEqual(m2.added,0);
 assert.strictEqual(P.pos["TIGER 인버스"].qty,200); assert.strictEqual(P.pos["일진전기"].qty,0);
 assert.ok(!K.isEtf("KB금융")&&K.isEtf("TIGER 인버스"));
 console.log("OK");
+const one=K.parseBody("알림톡 도착 [키움]체결통보 TIGER 인버스 매도200주 평균단가1,397원");
+assert.strictEqual(one.length,1); assert.strictEqual(one[0].name,"TIGER 인버스"); assert.strictEqual(one[0].qty,200);
+const two=K.parseBody("[키움]체결통보\n세아베스틸지주\n매수5주\n평균단가38,000원\n[키움]체결통보\nTIGER 인버스\n매도200주\n평균단가1,398원");
+assert.strictEqual(two.length,2); assert.strictEqual(two[0].name,"세아베스틸지주");
+console.log("OK2");

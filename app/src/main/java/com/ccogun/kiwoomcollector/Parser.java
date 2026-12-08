@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
 /** 키움 카톡 체결 알림 해석 — 화면 쪽 logic.js 의 parseBody 와 같은 규칙 */
 public class Parser {
     static final Pattern BODY = Pattern.compile(
-            "\\[키움\\]\\s*체결통보\\s*[\\r\\n]+\\s*([^\\r\\n]+?)\\s*[\\r\\n]+\\s*(매수|매도)\\s*([\\d,]+)\\s*주\\s*[\\r\\n]+\\s*평균단가\\s*([\\d,]+(?:\\.\\d+)?)\\s*원");
+            "\\[키움\\]\\s*체결통보\\s*([\\s\\S]+?)\\s*(매수|매도)\\s*([\\d,]+)\\s*주\\s*평균단가\\s*([\\d,]+(?:\\.\\d+)?)\\s*원");
 
     static List<JSONObject> parse(String text, long time, String idBase) {
         List<JSONObject> out = new ArrayList<>();
@@ -33,7 +33,7 @@ public class Parser {
                 t.put("ts", time);
                 t.put("date", d.format(new Date(time)));
                 t.put("time", h.format(new Date(time)));
-                t.put("name", m.group(1).trim());
+                t.put("name", m.group(1).replaceAll("\\s+", " ").trim());
                 t.put("side", "매수".equals(m.group(2)) ? "buy" : "sell");
                 t.put("qty", Long.parseLong(m.group(3).replace(",", "")));
                 double p = Double.parseDouble(m.group(4).replace(",", ""));
