@@ -214,12 +214,17 @@ public class Sync {
                 }
                 String id = best.optString("id");
                 JSONObject h0 = hist.optJSONObject(id);
-                if (h0 != null && h0.has("sold")) {
-                    String key = id + "|resold";
-                    if (!asked.has(key)) { Store.log(ctx, p.name + ": 같은 추천을 이미 매도 처리한 기록이 있어 자동 추가 안 함 — 주식 앱에서 직접 추가하세요"); asked.put(key, 1); }
-                    continue;
-                }
                 double avg = Math.round(p.avg() * 100) / 100.0;
+                JSONArray prev = new JSONArray();
+                if (h0 != null && h0.has("sold")) {
+                    // 같은 추천으로 팔았다가 다시 산 경우: 지난 매매는 prev 에 간략히 남기고 새 매수가로 다시 시작
+                    if (h0.optJSONArray("prev") != null) prev = h0.optJSONArray("prev");
+                    JSONObject was = new JSONObject();
+                    was.put("price", h0.opt("price")); was.put("at", h0.optString("at"));
+                    was.put("sold", h0.optJSONObject("sold"));
+                    if (h0.has("sells")) was.put("sells", h0.opt("sells"));
+                    prev.put(was);
+                }
                 JSONObject it = new JSONObject();
                 it.put("id", id); it.put("ticker", best.optString("ticker")); it.put("name", best.optString("name"));
                 it.put("market", best.optString("market")); it.put("currency", best.optString("currency", "KRW"));
@@ -227,10 +232,11 @@ public class Sync {
                 keep.put(it);
                 JSONObject h = new JSONObject();
                 h.put("price", avg); h.put("at", it.optString("at")); h.put("u", now);
+                if (prev.length() > 0) h.put("prev", prev);
                 h.put("ticker", best.optString("ticker")); h.put("name", best.optString("name")); h.put("by", "체결 수집기");
                 hist.put(id, h);
                 openNames.add(e.getKey());
-                done.add(best.optString("name") + " 감시 시작(평균가 " + Math.round(avg) + ")");
+                done.add(best.optString("name") + (prev.length() > 0 ? " 다시 매수 — 감시 재시작(평균가 " : " 감시 시작(평균가 ") + Math.round(avg) + ")");
             }
             st.put("asked", asked);
             Store.saveSettings(ctx, st);
