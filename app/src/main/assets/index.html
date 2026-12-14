@@ -39,6 +39,14 @@
   .seg{display:flex;gap:6px}.seg button{flex:1;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:15px}
   .seg button.on.buy{background:var(--up);color:#fff;border-color:var(--up)}.seg button.on.sell{background:var(--down);color:#fff;border-color:var(--down)}
   .empty{text-align:center;color:var(--sub);padding:40px 10px;line-height:1.7}
+  table.pt{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px}
+  .pt th{color:var(--sub);font-size:12px;font-weight:500;text-align:right;padding:6px 4px;border-bottom:1px solid var(--line)}
+  .pt th:first-child,.pt td:first-child{text-align:left}
+  .pt td{padding:9px 4px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top;white-space:nowrap}
+  .pt td:first-child{overflow:hidden;text-overflow:ellipsis}.pt td .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pt th.s{color:var(--text);font-weight:700}
+  .sortbar{display:flex;gap:6px;margin:4px 0 6px}.sortbar button{flex:1;padding:6px 0;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--sub);font-size:13px}
+  .sortbar button.on{border-color:var(--accent);color:var(--text);font-weight:700}
   .log{font-size:12px;color:var(--sub);padding:6px 0;border-bottom:1px solid var(--line)}
 </style>
 </head>
@@ -201,16 +209,29 @@ function drawPos(m){
     var c=el("div","card"); c.append(el("div","sub",x[0]), el("b",x[3]?"":cls(x[1]||0),x[1]==null?"–":(x[3]?won(x[1]):sgn(x[1]))));
     if(x[2]) c.append(el("div","meta",x[2])); g.append(c); });
   m.append(g);
-  var hold=P.filter(function(p){return p.qty>0;}).sort(function(a,b){return b.cost-a.cost;}), done=P.filter(function(p){return p.qty===0;}).sort(function(a,b){return a.last<b.last?1:-1;});
-  m.append(el("div","day","보유 중 "+hold.length+"종목"));
+  // 보유 종목 표: 종목명 · 현재가 · 수량 · 미실현(메인), 아래 작은 글씨로 평균가·매입금액·등락·수익률
+  var srt=S.posSort||"amt", byName=function(a,b){return a.name.localeCompare(b.name,"ko");};
+  var SORTS={name:["이름순",byName],amt:["매입금액순",function(a,b){return b.cost-a.cost;}],
+    pnl:["미실현순",function(a,b){var x=evalPos(a),y=evalPos(b);return (y?y.pnl:-1e15)-(x?x.pnl:-1e15);}]};
+  var hold=P.filter(function(p){return p.qty>0;}).sort(SORTS[srt]?SORTS[srt][1]:SORTS.amt[1]), done=P.filter(function(p){return p.qty===0;}).sort(srt==="name"?byName:function(a,b){return a.last<b.last?1:-1;});
+  var hd=el("div","day"); hd.append(el("span",null,"보유 중 "+hold.length+"종목")); m.append(hd);
+  var sb=el("div","sortbar"); Object.keys(SORTS).forEach(function(k){ var bt=el("button",k===srt?"on":"",SORTS[k][0]);
+    bt.onclick=function(){ N.setSetting("posSort",JSON.stringify(k)); S.posSort=k; draw(); }; sb.append(bt); }); m.append(sb);
   if(!hold.length) m.append(el("div","meta","보유 중인 종목이 없어요."));
-  hold.forEach(function(p){ var c=el("div","card"); var top=el("div","row"); var n=el("b",null,p.name); if(p.etf) n.append(el("span","etf","ETF"));
-    top.append(n, el("span",null,p.qty.toLocaleString()+"주")); c.append(top);
-    c.append(el("div","meta","평균 매수가 "+won(p.avg)+" · 매입금액 "+won(p.cost)+(p.realized?" · 실현 "+sgn(p.realized):"")));
-    var e=evalPos(p); if(e){ var ln=el("div","row"); ln.style.marginTop="4px";
-      ln.append(el("span","sub","현재가 "+won(e.p)+(e.day!=null?" ("+(e.day>0?"+":"")+e.day.toFixed(2)+"%)":"")), el("b",cls(e.pnl),"미실현 "+sgn(e.pnl)+" ("+(e.pct>0?"+":"")+e.pct.toFixed(2)+"%)")); c.append(ln); }
-    if(p.unknown) c.append(el("div","meta","⚠ 매수 기록보다 많이 판 기록이 있어요(가져오기 전 보유분). 수량이 실제와 다르면 '직접 입력'으로 맞춰 주세요."));
-    c.onclick=function(){ openDetail(p.name); }; m.append(c); });
+  else { var tb=el("table","pt"), cg=el("colgroup"); ["37%","22%","13%","28%"].forEach(function(w){var c=el("col");c.style.width=w;cg.append(c);}); tb.append(cg);
+    var hr=el("tr"); [["종목","name"],["현재가"],["수량"],["미실현","pnl"]].forEach(function(h){ hr.append(el("th",h[1]&&h[1]===srt?"s":"",h[0]+(h[1]&&h[1]===srt?" ▾":""))); }); tb.append(hr);
+    hold.forEach(function(p){ var e=evalPos(p), tr=el("tr"); tr.onclick=function(){ openDetail(p.name); };
+      var t1=el("td"); var n=el("b",null,p.name); if(p.etf) n.append(el("span","etf","ETF")); t1.append(n);
+      t1.append(el("div","meta","평균 "+Math.round(p.avg).toLocaleString("ko-KR")));
+      if(p.unknown) t1.append(el("div","meta","⚠ 매수 기록 일부 없음"));
+      var t2=el("td"); t2.append(el("div",null,e?Math.round(e.p).toLocaleString("ko-KR"):"–"));
+      if(e&&e.day!=null) t2.append(el("div","meta "+cls(e.day),(e.day>0?"+":"")+e.day.toFixed(2)+"%"));
+      var t3=el("td",null,p.qty.toLocaleString("ko-KR"));
+      var t4=el("td"); if(e){ t4.append(el("b",cls(e.pnl),sgn(e.pnl).replace("원",""))); t4.append(el("div","meta "+cls(e.pct),(e.pct>0?"+":"")+e.pct.toFixed(2)+"%")); } else t4.append(el("span","meta","시세 대기"));
+      tr.append(t1,t2,t3,t4); tb.append(tr);
+      var tr2=el("tr"); var td=el("td"); td.colSpan=4; td.className="meta"; td.style.cssText="text-align:left;padding:0 4px 8px;border-bottom:1px solid var(--line);margin:0";
+      td.textContent="매입 "+won(p.cost)+(e?" · 평가 "+won(e.amt):"")+(p.realized?" · 실현 "+sgn(p.realized):""); tr2.append(td); tr2.onclick=tr.onclick; tr.lastChild.style.borderBottom=tr.children[0].style.borderBottom=tr.children[1].style.borderBottom=tr.children[2].style.borderBottom="none"; tb.append(tr2); });
+    m.append(tb); m.append(el("div","meta","금액 단위: 원 · 줄을 누르면 종목 상세")); }
   m.append(el("div","day","정리 완료 "+done.length+"종목"));
   done.forEach(function(p){ var c=el("div","tr"); var nm=el("div","nm"); var n=el("b",null,p.name); if(p.etf) n.append(el("span","etf","ETF")); nm.append(n);
     nm.append(el("div","meta",p.first.slice(5)+" ~ "+p.last.slice(5)+" · 거래 "+p.trades+"건"+(p.unknown?" · ⚠ 매수 기록 일부 없음":"")));
