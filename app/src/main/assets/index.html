@@ -47,6 +47,15 @@
   .pt th.s{color:var(--text);font-weight:700}
   .sortbar{display:flex;gap:6px;margin:4px 0 6px}.sortbar button{flex:1;padding:6px 0;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--sub);font-size:13px}
   .sortbar button.on{border-color:var(--accent);color:var(--text);font-weight:700}
+  .sgrid{display:grid;grid-template-columns:1fr 1fr 1fr;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .sgrid>div{padding:8px 6px;text-align:center;border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-width:0}
+  .sgrid>div:nth-child(3n){border-right:none}.sgrid>div:nth-child(n+4){border-bottom:none}
+  .sgrid .sub{font-size:11.5px;white-space:nowrap}.sgrid b{display:block;font-size:15px;margin-top:3px;white-space:nowrap}
+  .pt.dt{font-size:13.5px}.pt.dt td:first-child{white-space:normal}.pt.dt .b{font-size:11px;padding:1px 5px}
+  .fr{display:grid;grid-template-columns:30% 23% 23% 24%;align-items:center;padding:11px 2px;cursor:pointer;list-style:none;font-size:13.5px}
+  .fr::-webkit-details-marker{display:none}.fr>*{min-width:0;overflow:hidden;text-overflow:ellipsis}.fr>*:not(:first-child){text-align:right;white-space:nowrap}
+  .fh{color:var(--sub);font-size:12px;padding:6px 2px;border-bottom:1px solid var(--line);cursor:default}
+  .pt.dt td .meta{overflow:visible}
   .log{font-size:12px;color:var(--sub);padding:6px 0;border-bottom:1px solid var(--line)}
 </style>
 </head>
@@ -84,16 +93,14 @@ function draw(){ var m=$("#main"); m.innerHTML=""; if(tab==="list") drawList(m);
 
 // ── 접고 펼치는 묶음(연·월·일) 공통 ──
 var OPEN={};   // 펼친 상태 기억(새 체결로 화면이 다시 그려져도 유지)
-function foldBox(label, sub, pnl, hasPnl, open, big, pad, key){ var d=document.createElement("details"); d.open=key&&key in OPEN?OPEN[key]:!!open; d.style.cssText="border-bottom:1px solid var(--line);padding-left:"+(pad||0)+"px";
-  var sm=document.createElement("summary"); sm.style.cssText="display:flex;align-items:center;gap:8px;padding:10px 2px;cursor:pointer;list-style:none";
-  var ar=el("span","sub","▸"); ar.style.cssText="width:12px;transition:transform .15s"; if(open) ar.style.transform="rotate(90deg)";
-  if(d.open) ar.style.transform="rotate(90deg)";
+function foldBox(label, o, open, big, pad, key){ var d=document.createElement("details"); d.open=key&&key in OPEN?OPEN[key]:!!open; d.style.cssText="border-bottom:1px solid var(--line)";
+  var sm=document.createElement("summary"); sm.className="fr";
+  var ar=el("span","sub","▸"); ar.style.cssText="display:inline-block;width:14px;transition:transform .15s"; if(d.open) ar.style.transform="rotate(90deg)";
   d.addEventListener("toggle",function(){ ar.style.transform=d.open?"rotate(90deg)":""; if(key) OPEN[key]=d.open; });
-  var w=el("div","row"); w.style.cssText="flex:1;min-width:0"; var l=el("div"); l.style.minWidth="0";
-  var b=el("b",null,label); if(big) b.style.fontSize="16px"; l.append(b, el("div","meta",sub));
-  var r=el("div","r"); var pv=el("b",hasPnl?cls(pnl):"sub",hasPnl?sgn(pnl):"실현 없음"); pv.style.whiteSpace="nowrap"; if(!hasPnl) pv.style.fontWeight="400"; r.append(pv);
-  if(hasPnl) r.append(el("div","meta","실현 손익"));
-  w.append(l, r); sm.append(ar, w); d.append(sm); return d; }
+  var c1=el("span"); var b=el("b",null,label); if(big) b.style.fontSize="16px"; c1.append(ar,b); c1.style.whiteSpace="nowrap"; c1.style.paddingLeft=(pad||0)+"px";
+  var f=function(v){ return v?Math.round(v).toLocaleString("ko-KR"):"–"; };
+  var pv=el("b",o.hp?cls(o.pnl):"sub",o.hp?sgn(o.pnl).replace("원",""):"–"); if(!o.hp) pv.style.fontWeight="400";
+  sm.append(c1, el("span","n up2",f(o.ba)), el("span","n dn2",f(o.sa)), pv); d.append(sm); return d; }
 function groupBy(rs, f){ var m={}, order=[]; rs.forEach(function(r){ var k=f(r); if(!m[k]){m[k]=[];order.push(k);} m[k].push(r); }); return order.map(function(k){return [k,m[k]];}); }
 function dayName(d){ return "일월화수목금토"[new Date(d+"T00:00").getDay()]; }
 
@@ -102,30 +109,32 @@ function drawList(m){
   var rows=KC.positions(trades,cfg()).rows.slice().reverse();
   if(!rows.length){ var e=el("div","empty"); e.innerHTML="아직 체결 내역이 없어요.<br>설정에서 <b>알림 접근</b>을 켜면 앞으로 오는 키움 체결 알림이 자동으로 쌓이고,<br><b>카톡 txt 가져오기</b>로 지난 내역도 넣을 수 있어요."; m.append(e); return; }
   function agg(rs){ var o={pnl:0,hp:false,ba:0,sa:0,n:rs.length}; rs.forEach(function(r){ if(r.t.side==="buy") o.ba+=r.amt; else if(r.t.side==="sell") o.sa+=r.amt; if(r.pnl!=null){o.pnl+=r.pnl;o.hp=true;} }); return o; }
-  function sub(o){ var p=[]; if(o.ba) p.push("매수 "+won(o.ba)); if(o.sa) p.push("매도 "+won(o.sa)); return (p.join(" · ")||"보유 수정")+" · "+o.n+"건"; }
   var latest=rows[0].t.date;
+  var hd=el("div","fr fh"); ["기간","매수 금액","매도 금액","실현 손익"].forEach(function(h){ hd.append(el("span",null,h)); }); m.append(hd);
   groupBy(rows,function(r){return r.t.date.slice(0,4);}).forEach(function(Y){ var o=agg(Y[1]);
-    var yb=foldBox(Y[0]+"년", sub(o), o.pnl, o.hp, latest.slice(0,4)===Y[0], true, 0, "y"+Y[0]);
+    var yb=foldBox(Y[0]+"년", o, latest.slice(0,4)===Y[0], true, 0, "y"+Y[0]);
     groupBy(Y[1],function(r){return r.t.date.slice(0,7);}).forEach(function(M){ var om=agg(M[1]);
-      var mb=foldBox((+M[0].slice(5))+"월", sub(om), om.pnl, om.hp, latest.slice(0,7)===M[0], false, 12, "m"+M[0]);
+      var mb=foldBox((+M[0].slice(5))+"월", om, latest.slice(0,7)===M[0], false, 12, "m"+M[0]);
       groupBy(M[1],function(r){return r.t.date;}).forEach(function(D){ var d=D[0], od=agg(D[1]);
-        var db=foldBox((+d.slice(8))+"일 ("+dayName(d)+")", sub(od), od.pnl, od.hp, latest===d, false, 24, "d"+d);
+        var db=foldBox((+d.slice(8))+"일("+dayName(d)+")", od, latest===d, false, 24, "d"+d);
         // 그날 종목·매수/매도별로 묶어 평균가 한 줄
         var G={}, order=[]; D[1].forEach(function(r){ var k=r.t.name+"|"+r.t.side, g=G[k];
           if(!g){ g=G[k]={name:r.t.name,side:r.t.side,n:0,qty:0,amt:0,pnl:0,hasPnl:false,unk:false}; order.push(k); }
           g.n++; g.qty+=r.t.qty; g.amt+=r.amt; if(r.pnl!=null){ g.pnl+=r.pnl; g.hasPnl=true; } else if(r.t.side==="sell") g.unk=true; });
-        order.forEach(function(k){ var g=G[k], row=el("div","tr"); row.style.paddingLeft="36px";
-          var nm=el("div","nm"); var b=el("b",null,g.name); b.style.textDecoration="underline dotted"; b.style.textUnderlineOffset="3px"; nm.append(b);
-          nm.append(el("div","meta",(g.n>1?g.n+"건 · ":"")+g.qty.toLocaleString()+"주 · 평균 "+won(g.amt/g.qty)));
-          var r2=el("div","r"); r2.append(el("div",null,won(g.amt)));
-          if(g.hasPnl) r2.append(el("div","meta "+cls(g.pnl),sgn(g.pnl))); else if(g.unk) r2.append(el("div","meta","매수 기록 없음"));
-          row.append(el("span","b "+g.side,g.side==="buy"?"매수":g.side==="adjust"?"수정":"매도"), nm, r2);
-          row.onclick=function(){ openDetail(g.name, d); };
-          db.append(row); });
+        var tb=el("table","pt dt"), cg=el("colgroup"); ["38%","15%","23%","24%"].forEach(function(w){var c=el("col");c.style.width=w;cg.append(c);}); tb.append(cg);
+        var hr=el("tr"); ["종목","수량","평균가","실현"].forEach(function(h){ hr.append(el("th",null,h)); }); tb.append(hr);
+        order.forEach(function(k){ var g=G[k], tr=el("tr");
+          var t1=el("td"); t1.append(el("span","b "+g.side,g.side==="buy"?"매수":g.side==="adjust"?"수정":"매도"), document.createTextNode(" "));
+          var nb=el("b",null,g.name); t1.append(nb); if(g.n>1) t1.append(el("div","meta",g.n+"건 체결"));
+          var t2=el("td",null,g.qty.toLocaleString("ko-KR"));
+          var t3=el("td"); t3.append(el("div",null,Math.round(g.amt/g.qty).toLocaleString("ko-KR")), el("div","meta",Math.round(g.amt).toLocaleString("ko-KR")));
+          var t4=el("td"); if(g.hasPnl) t4.append(el("b",cls(g.pnl),sgn(g.pnl).replace("원",""))); else t4.append(el("span","meta",g.unk?"기록 없음":"–"));
+          tr.append(t1,t2,t3,t4); tr.onclick=function(){ openDetail(g.name, d); }; tb.append(tr); });
+        var wrap=el("div"); wrap.style.padding="0 0 8px 24px"; wrap.append(tb); db.append(wrap);
         mb.append(db); });
       yb.append(mb); });
     m.append(yb); });
-  m.append(el("div","meta","연·월·일을 누르면 펼쳐지고, 종목을 누르면 그 종목의 체결 하나하나와 보유 현황이 보여요."));
+  m.append(el("div","meta","금액 단위: 원. 연·월·일을 누르면 펼쳐지고, 종목 줄을 누르면 그 종목의 체결 하나하나와 보유 현황이 보여요. 평균가 아래 작은 숫자는 거래 금액이에요."));
 }
 
 // ── 종목 상세: 보유 현황 + 날짜별 체결 전부 ──
@@ -199,16 +208,15 @@ function drawPos(m){
   var yr=String(new Date().getFullYear()), mo=new Date().toISOString().slice(0,7);
   var rows=KC.positions(trades,cfg()).rows;
   function rsum(f){return rows.filter(f).reduce(function(a,r){return a+(r.pnl||0);},0);}
-  var g=el("div","sum");
   needQuotes();
   var ev=P.filter(function(p){return p.qty>0;}).map(evalPos), have=ev.filter(Boolean), unr=have.reduce(function(a,e){return a+e.pnl;},0), mv=have.reduce(function(a,e){return a+e.amt;},0);
   var allQ=have.length===ev.length;
-  [["전체 실현",rsum(function(){return true;})],["미실현(평가)",ev.length?(have.length?unr:null):0,allQ?"":"시세 받는 중…"],
-   ["이번 달 실현",rsum(function(r){return r.t.date.slice(0,7)===mo;})],["올해 실현",rsum(function(r){return r.t.date.slice(0,4)===yr;})],
-   ["수수료+세금",-P.reduce(function(a,p){return a+p.fees+p.taxes;},0)],["보유 평가금액",have.length?mv:null,"",true]].forEach(function(x){
-    var c=el("div","card"); c.append(el("div","sub",x[0]), el("b",x[3]?"":cls(x[1]||0),x[1]==null?"–":(x[3]?won(x[1]):sgn(x[1]))));
+  var g=el("div","sgrid");
+  [["전체 실현",rsum(function(){return true;})],["이번 달 실현",rsum(function(r){return r.t.date.slice(0,7)===mo;})],["올해 실현",rsum(function(r){return r.t.date.slice(0,4)===yr;})],
+   ["미실현",ev.length?(have.length?unr:null):0,allQ?"":"시세 받는 중"],["보유 평가금액",have.length?mv:null,"",true],["수수료+세금",-P.reduce(function(a,p){return a+p.fees+p.taxes;},0)]].forEach(function(x){
+    var c=el("div"); c.append(el("div","sub",x[0]), el("b",x[3]?"":cls(x[1]||0),x[1]==null?"–":(x[3]?Math.round(x[1]).toLocaleString("ko-KR"):sgn(x[1]).replace("원",""))));
     if(x[2]) c.append(el("div","meta",x[2])); g.append(c); });
-  m.append(g);
+  m.append(g); m.append(el("div","meta","금액 단위: 원"));
   // 보유 종목 표: 종목명 · 현재가 · 수량 · 미실현(메인), 아래 작은 글씨로 평균가·매입금액·등락·수익률
   var srt=S.posSort||"amt", byName=function(a,b){return a.name.localeCompare(b.name,"ko");};
   var SORTS={name:["이름순",byName],amt:["매입금액순",function(a,b){return b.cost-a.cost;}],
@@ -233,9 +241,13 @@ function drawPos(m){
       td.textContent="매입 "+won(p.cost)+(e?" · 평가 "+won(e.amt):"")+(p.realized?" · 실현 "+sgn(p.realized):""); tr2.append(td); tr2.onclick=tr.onclick; tr.lastChild.style.borderBottom=tr.children[0].style.borderBottom=tr.children[1].style.borderBottom=tr.children[2].style.borderBottom="none"; tb.append(tr2); });
     m.append(tb); m.append(el("div","meta","금액 단위: 원 · 줄을 누르면 종목 상세")); }
   m.append(el("div","day","정리 완료 "+done.length+"종목"));
-  done.forEach(function(p){ var c=el("div","tr"); var nm=el("div","nm"); var n=el("b",null,p.name); if(p.etf) n.append(el("span","etf","ETF")); nm.append(n);
-    nm.append(el("div","meta",p.first.slice(5)+" ~ "+p.last.slice(5)+" · 거래 "+p.trades+"건"+(p.unknown?" · ⚠ 매수 기록 일부 없음":"")));
-    c.append(nm, el("div","r "+cls(p.realized),sgn(p.realized))); c.onclick=function(){ openDetail(p.name); }; m.append(c); });
+  if(done.length){ var tb2=el("table","pt"), cg2=el("colgroup"); ["40%","30%","10%","20%"].forEach(function(w){var c=el("col");c.style.width=w;cg2.append(c);}); tb2.append(cg2);
+    var h2=el("tr"); ["종목","기간","거래","실현"].forEach(function(h){ h2.append(el("th",null,h)); }); tb2.append(h2);
+    done.forEach(function(p){ var tr=el("tr"); var t1=el("td"); var n=el("b",null,p.name); if(p.etf) n.append(el("span","etf","ETF")); t1.append(n); if(p.unknown) t1.append(el("div","meta","⚠ 매수 기록 일부 없음"));
+      tr.append(t1, el("td","sub",p.first.slice(5).replace("-","/")+"~"+p.last.slice(5).replace("-","/")), el("td",null,String(p.trades)));
+      var t4=el("td"); t4.append(el("b",cls(p.realized),sgn(p.realized).replace("원",""))); tr.append(t4);
+      tr.onclick=function(){ openDetail(p.name); }; tb2.append(tr); });
+    m.append(tb2); }
   m.append(el("div","meta","실현 손익 = (매도가 − 평균 매수가) × 수량 − 수수료 − 거래세. 미실현 = 지금 가격에 다 판다고 할 때(매도 수수료·거래세 차감, 네이버 시세·1분마다 갱신). 평균 매수가는 이동평균(증권사와 같은 방식). 국내 ETF·ETN은 거래세 없음."));
 }
 
@@ -348,6 +360,8 @@ window.onSync=function(m){ toast(m); if(tab==="set") reload(); };
 $("#ver").textContent=N.version();
 reload(); setTab("list");
 latest(function(u){ upd=u; banner(); });
+// 앱이 백그라운드에 있다가 다시 열릴 때도 새 버전 확인(30분에 한 번)
+var updAt=Date.now(); document.addEventListener("visibilitychange",function(){ if(!document.hidden&&Date.now()-updAt>30*60000){ updAt=Date.now(); latest(function(u){ upd=u; banner(); }); } });
 setInterval(function(){ if(tab==="pos"&&!document.hidden) needQuotes(); },60000);   // 종목별 화면이면 1분마다 시세 갱신   // 열 때마다 새 버전 확인 → 있으면 위에 업데이트 버튼
 </script>
 </body>
