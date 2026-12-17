@@ -112,6 +112,32 @@ public class Sync {
     }
 
     /** @return 사람이 읽을 결과 한 줄 */
+    static final String NTFY_TOPIC = "sp-c2a50f24aa22f3fd";   // 주식 분석 앱과 같은 알림 주제
+    static final String APP_URL = "https://ccogun.github.io/stock-picks/";
+
+    /** 주식 분석 앱에 반영(업로드) 완료되면 ntfy 알림. 공개 주제라 종목·매수/매도·평균가만(수량·금액 없음) */
+    static void notifyApp(Context ctx, java.util.List<String> done) {
+        new Thread(() -> {
+            try {
+                JSONObject n = new JSONObject();
+                n.put("topic", NTFY_TOPIC);
+                n.put("title", "[체결 반영] 주식 분석 앱 업데이트 완료");
+                n.put("message", String.join("\n", done));
+                n.put("tags", new org.json.JSONArray().put("white_check_mark"));
+                n.put("priority", 3);
+                n.put("click", APP_URL);
+                HttpURLConnection c = (HttpURLConnection) new URL("https://ntfy.sh/").openConnection();
+                c.setRequestMethod("POST"); c.setConnectTimeout(10000); c.setReadTimeout(10000); c.setDoOutput(true);
+                c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                try (OutputStream o = c.getOutputStream()) { o.write(n.toString().getBytes(StandardCharsets.UTF_8)); }
+                int code = c.getResponseCode();
+                if (code >= 400) Store.log(ctx, "반영 완료 알림 실패: " + code);
+            } catch (Exception e) {
+                Store.log(ctx, "반영 완료 알림 실패: " + e);
+            }
+        }).start();
+    }
+
     static String run(Context ctx, String why) {
         synchronized (RUN) {
             try {
@@ -261,6 +287,7 @@ public class Sync {
             }
             String m = "주식 앱 반영: " + String.join(", ", done);
             Store.log(ctx, m);
+            notifyApp(ctx, done);
             st.put("lastSync", now);
             Store.saveSettings(ctx, st);
             return m;
