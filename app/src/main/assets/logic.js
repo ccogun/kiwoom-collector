@@ -125,7 +125,8 @@
           var avg = p.cost / p.qty, bf = p.bfee * q / p.qty, part = q / t.qty;
           r.pnl = Math.round((t.price - avg) * q - bf - (f + tx) * part);
           r.avg = avg;
-          p.realized += r.pnl;
+          r.basis = avg * q + bf;   // 판 주식의 매수 원가(수수료 포함) — 실현 손익률 = pnl / basis
+          p.realized += r.pnl; p.rbasis = (p.rbasis || 0) + r.basis;
           p.cost -= avg * q; p.bfee -= bf; p.qty -= q;
         }
         if (t.qty > q) { p.unknown += t.qty - q; }   // 매수 기록이 없는 매도(가져오기 전 매수분)
